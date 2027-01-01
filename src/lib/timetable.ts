@@ -44,7 +44,12 @@ export interface Timetable {
   slots: CourseSlot[];
 }
 
-const WEEK_PATTERN = /\((?:第)?(\d+(?:\s*[~-]\s*\d+)?(?:\s*[,、]\s*\d+)*)周\)/;
+// 列表中的每一项都可以是单个周次或范围，例如 (第1~3、5-7周)。
+const WEEK_ITEM = String.raw`\d+(?:\s*[~-]\s*\d+)?`;
+const WEEK_PATTERN = new RegExp(
+  String.raw`\((?:第)?(${WEEK_ITEM}(?:\s*[,、]\s*${WEEK_ITEM})*)周\)`,
+);
+const WEEK_MARKERS = new RegExp(WEEK_PATTERN, "g");
 const TIME_PATTERN = /\(((?:\d{1,2}:?\d{2})-(?:\d{1,2}:?\d{2}))\)/;
 const SECTION_PATTERN = /\s(\d{3})$/;
 
@@ -92,9 +97,7 @@ export function parseCellText(
 
   // 以「(…周)」开头的行是段落起点
   const header = lines[0];
-  const firstWeekInHeader = header.search(
-    /\((?:第)?\d+(?:\s*[~-]\s*\d+)?(?:\s*[,、]\s*\d+)*周\)/,
-  );
+  const firstWeekInHeader = header.search(WEEK_PATTERN);
   const headerText =
     firstWeekInHeader >= 0 ? header.slice(0, firstWeekInHeader).trim() : header;
   const slots: CourseSlot[] = [];
@@ -125,11 +128,7 @@ export function parseCellText(
   const inline =
     (firstWeekInHeader >= 0 ? header.slice(firstWeekInHeader) + " " : "") +
     lines.slice(1).join(" ");
-  const weekStarts = [
-    ...inline.matchAll(
-      /\((?:第)?\d+(?:\s*[~-]\s*\d+)?(?:\s*[,、]\s*\d+)*周\)/g,
-    ),
-  ]
+  const weekStarts = [...inline.matchAll(WEEK_MARKERS)]
     .map((match) => match.index ?? -1)
     .filter((index) => index >= 0);
   if (weekStarts.length > 0) {
